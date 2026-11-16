@@ -1,0 +1,20 @@
+*.debug
+/build/
+.nfs*
+*.data
+*.cycles
+*.time
+*.failure
+*.raw
+*.out
+*.result
+*.diff
+disks/
+all_tests/
+all_results/
+my_results/
+my_submission/
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+cs439t_f26_p7__tests/
