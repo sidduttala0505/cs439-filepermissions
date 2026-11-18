@@ -67,10 +67,13 @@ struct MmapArgs {
   const StrongRef<Node> file;
   const VPN file_offset;
   const Access access;
+  const bool shared; // MAP_SHARED: uses the page cache frames, not copies
 
   // The same arguments, n pages further in (for the second half of a split).
   //   Q: Why does an anonymous mapping's offset not matter?
-  MmapArgs skip(VPN n) const { return {file, file_offset + n, access}; }
+  MmapArgs skip(VPN n) const {
+    return {file, file_offset + n, access, shared};
+  }
 };
 
 // A reserved range of virtual pages [start, end) and what it holds.
@@ -150,7 +153,8 @@ struct PTE {
       uint64_t dirty : 1;
       uint64_t pat : 1;
       uint64_t global : 1;
-      uint64_t ignored : 3;
+      uint64_t borrowed : 1; // frame is on loan from a page cache
+      uint64_t ignored : 2;
       uint64_t addr : 40;
       uint64_t reserved : 11;
       uint64_t xd : 1;
@@ -220,6 +224,16 @@ static PTE *walk(CR3 cr3, VPN vpn, bool create) {
   }
   // table is now the page table, pick the leaf entry
   return &table[vpn.vpn() & 0x1FF];
+}
+
+// maps a page cache frame into user memory without taking ownership of it
+static void map_borrowed(CR3 cr3, VPN vpn, PPN ppn, bool write) {
+  PTE *pte = walk(cr3, vpn, true);
+  ASSERT(pte != nullptr);
+  ASSERT(pte->present == 0);
+  PTE entry = make_pte(ppn, write, true, false);
+  entry.borrowed = 1;
+  set_pte(pte, entry);
 }
 
 static void map(CR3 cr3, VPN vpn, PPN ppn, bool user, bool write) {
@@ -303,7 +317,11 @@ static void unmap_range(CR3 cr3, VPN lo, VPN hi, FrameList &freed,
 
     PTE *pte = &table[p & 0x1FF];
     if ((pte->present) != 0) {
-      freed.add(PPN{pte->addr});
+      // a borrowed frame goes back to its page cache, not to physMem
+      bool owned = pte->borrowed == 0;
+      if (owned) {
+        freed.add(PPN{pte->addr});
+      }
       set_pte(pte, PTE{0});
       if (VPN{p} < flush_lo)
         flush_lo = VPN{p};
@@ -326,6 +344,21 @@ static void split(VME *vme, VPN vpn, Mutex<VME *>::Proof &) {
   vme->end = vpn;
 }
 
+// one VME, in order: clear, flush, free, delete
+static sync<void> retire_vme(CR3 cr3, VME *vme) {
+  FrameList freed;
+  VPN flush_lo = vme->end;
+  VPN flush_hi = vme->start;
+  unmap_range(cr3, vme->start, vme->end, freed, flush_lo, flush_hi);
+
+  // borrowed pages need a flush too
+  if (flush_lo < flush_hi) {
+    co_await TLB::Shootdown{flush_lo, flush_hi};
+  }
+  freed.free_all();
+  delete vme; // may free a nameless node
+}
+
 // Unmaps [first, last), putting a VME for args there (MAP_FIXED).
 //   Q: Why does it hold the lock through the TLB shootdown?
 //   Q: What does a fault in the range see while it runs, and after?
@@ -333,11 +366,6 @@ static void split(VME *vme, VPN vpn, Mutex<VME *>::Proof &) {
 static sync<void> unmap_pages(Process process, VPN first, VPN last,
                               const MmapArgs *args) {
   const CR3 cr3{process->cr3};
-  // frames go back to physMem only after every core's TLB forgot them
-  FrameList freed;
-  // The pages actually mapped: the only ones a TLB can hold.
-  VPN flush_lo = last;
-  VPN flush_hi = first;
 
   auto proof = co_await process->vmes;
   // One pass over the VMEs; prev ends as the last one before the range.
@@ -359,15 +387,9 @@ static sync<void> unmap_pages(Process process, VPN first, VPN last,
       // its tail stays
       split(vme, last, proof);
     }
-    // in the range: its pages, then itself
-    unmap_range(cr3, vme->start, vme->end, freed, flush_lo, flush_hi);
+    // in the range: off the list, then gone
     prev->next = vme->next;
-    delete vme;
-  }
-
-  if (!freed.empty()) {
-    co_await TLB::Shootdown{flush_lo, flush_hi};
-    freed.free_all();
+    co_await retire_vme(cr3, vme);
   }
 
   if (args != nullptr) {
@@ -426,8 +448,8 @@ static std::optional<Pages> munmap_pages(void *addr, std::size_t length) {
 //   Q: Why is an oversized length ENOMEM but a zero one EINVAL?
 //   Q: Which prot bits are ignored?
 static std::expected<MmapArgs, int64_t>
-parse_mmap_args(std::size_t length, int prot, const StrongRef<Node> &file,
-                uint64_t offset) {
+parse_mmap_args(std::size_t length, int prot, int flags,
+                const StrongRef<Node> &file, uint64_t offset) {
   if (length == 0) {
     return std::unexpected(Errno::EINVAL);
   }
@@ -442,7 +464,16 @@ parse_mmap_args(std::size_t length, int prot, const StrongRef<Node> &file,
     return std::unexpected(Errno::EOVERFLOW);
   }
   // prot: bits other than READ, WRITE and EXEC are ignored, like Linux
-  return MmapArgs{file, VPN{VA{offset}}, access_for(prot)};
+  const bool shared = (flags & VMM::MAP_TYPE) == VMM::MAP_SHARED;
+  return MmapArgs{file, VPN{VA{offset}}, access_for(prot), shared};
+}
+
+// anonymous shared memory gets a nameless node so
+static MmapArgs give_nameless_node(const MmapArgs &args) {
+  if (!args.shared || args.file != nullptr) {
+    return args;
+  }
+  return MmapArgs{Node::nameless(), VPN{0}, args.access, true};
 }
 
 // The mapping type, which Linux checks after the address: 0 if fine, or
@@ -455,8 +486,8 @@ static int64_t check_map_type(int flags, const StrongRef<Node> &file) {
     return Errno::EINVAL;
   }
   const int type = flags & MAP_TYPE;
-  // anonymous: shared or private; files (the ELF loader's): private only
-  if (type == MAP_PRIVATE || (type == MAP_SHARED && file == nullptr)) {
+  // shared or private
+  if (type == MAP_PRIVATE || type == MAP_SHARED) {
     return 0;
   }
   return Errno::EINVAL;
@@ -505,6 +536,11 @@ static void clone_level(const PTE *table, int level, uint64_t prefix,
       clone_level(table_of(PPN{e.addr}), level - 1, bits, dst);
       continue;
     }
+    // borrowed: child shares the entry, not a copy
+    if (e.borrowed != 0) {
+      set_pte(walk(dst, VPN{bits}, true), e);
+      continue;
+    }
     const PPN new_frame = physMem.alloc();
     memcpy((void *)VA{new_frame}.va(), (const void *)VA{PPN{e.addr}}.va(),
            FRAME_SIZE);
@@ -551,10 +587,19 @@ static sync<bool> resolve_fault(Process process, VA va, bool write) {
     co_return true;
   }
 
+  // shared: borrow the page cache's own frame, so everyone sees one copy
+  if (vme->args.shared) {
+    const uint64_t shared_byte = file_byte_for(vme, vpn);
+    const uint32_t shared_index = uint32_t(shared_byte / FRAME_SIZE);
+    CachedPage *lent = co_await vme->args.file->get_page(shared_index);
+    bool can_write = vme->args.access == Access::READ_WRITE;
+    map_borrowed(cr3, vpn, lent->frame, can_write);
+    co_return true;
+  }
+
   const PPN frame = physMem.alloc();
   if (vme->args.file != nullptr) {
-    // a private copy of the file's page, taken from the page cache so it
-    // starts out with whatever was written to the file so far
+    // private: a copy of the cached page
     const uint64_t file_byte = file_byte_for(vme, vpn);
     const uint32_t index = uint32_t(file_byte / FRAME_SIZE);
     const CachedPage *page = co_await vme->args.file->get_page(index);
@@ -662,7 +707,7 @@ sync<std::expected<void *, int64_t>> VMM::mmap(Process process, void *addr,
   using namespace impl;
 
   const std::expected<MmapArgs, int64_t> args =
-      parse_mmap_args(length, prot, file, offset);
+      parse_mmap_args(length, prot, flags, file, offset);
   if (!args) {
     co_return std::unexpected(args.error());
   }
@@ -675,7 +720,8 @@ sync<std::expected<void *, int64_t>> VMM::mmap(Process process, void *addr,
     if (const int64_t error = check_map_type(flags, file); error != 0) {
       co_return std::unexpected(error);
     }
-    co_await unmap_pages(process, pages->first, pages->last, &*args);
+    const MmapArgs backed = give_nameless_node(*args);
+    co_await unmap_pages(process, pages->first, pages->last, &backed);
     co_return addr;
   }
 
@@ -683,9 +729,10 @@ sync<std::expected<void *, int64_t>> VMM::mmap(Process process, void *addr,
   if (const int64_t error = check_map_type(flags, file); error != 0) {
     co_return std::unexpected(error);
   }
+  const MmapArgs backed = give_nameless_node(*args);
   // addr is only a hint, ignored
   auto proof = co_await process->vmes;
-  auto vme = VME::gap(VPN{pages_for(length)}, *args, proof);
+  auto vme = VME::gap(VPN{pages_for(length)}, backed, proof);
   if (vme == nullptr) {
     co_return std::unexpected(Errno::ENOMEM);
   }
@@ -707,7 +754,7 @@ sync<int> VMM::munmap(Process process, void *addr, std::size_t length) {
 
 impl::VME *VMM::new_vmes() {
   using namespace impl;
-  return new VME{VPN{0}, vme_start, MmapArgs{{}, VPN{0}, Access::NONE},
+  return new VME{VPN{0}, vme_start, MmapArgs{{}, VPN{0}, Access::NONE, false},
                  nullptr};
 }
 

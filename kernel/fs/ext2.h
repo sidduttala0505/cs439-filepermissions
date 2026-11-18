@@ -119,21 +119,25 @@ public:
   NodeData data;
   StrongRef<BlockIO> device;
 
-  // The page cache: every page of this file touched so far
-  // read, write and shared mappings all use these same frames, so a
-  // change made through one of them is seen by all of them
-  // data.size_low is the file's size as the cache sees it and grows
-  // when a write goes past the end (the disk itself is never changed)
-  Mutex<CachedPage *> cached{nullptr};
+  // page cache: page index goes on shelf index % SHELF_COUNT
+  static constexpr uint32_t SHELF_COUNT = 64;
+  Mutex<CachedPage *> shelves[SHELF_COUNT]; // one lock per shelf
 
   // The cache entry for page index, read from disk the first time
   // pages past the end of the file come back as zeros
   sync<CachedPage *> get_page(uint32_t index);
 
+  // read_all, but from cached pages
+  sync<int64_t> read_cached(uint32_t offset, uint32_t n, char *buffer);
+
   Node(uint32_t number, uint32_t block_size, StrongRef<BlockIO> device)
       : BlockIO(block_size), number(number), device(device) {}
 
-  virtual ~Node() {}
+  // gives every cached frame back to physMem
+  virtual ~Node();
+
+  // a node with no file on disk for anonymous MAP_SHARED memory
+  static StrongRef<Node> nameless();
 
   // The bytes it represents.
   //   Q: What do they mean for a file, a directory, and a symbolic link?

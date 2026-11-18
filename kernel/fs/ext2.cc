@@ -148,11 +148,59 @@ sync<StrongRef<Node>> Ext2::get_node(uint32_t number) {
   co_return out;
 }
 
-sync<CachedPage *> Node::get_page(uint32_t index) {
-  // held until the page is in the list, so it is only read from disk once
-  auto proof = co_await cached;
+Node::~Node() {
+  // unused now, no locks needed
+  for (uint32_t s = 0; s < SHELF_COUNT; s++) {
+    CachedPage *page = shelves[s].unshared();
+    while (page != nullptr) {
+      CachedPage *next = page->next;
+      physMem.free(page->frame);
+      delete page;
+      page = next;
+    }
+  }
+}
 
-  // already in the cache?
+sync<int64_t> Node::read_cached(uint32_t offset, uint32_t n, char *buffer) {
+  // stop at the in-memory size
+  uint64_t size = data.size_low;
+  if (offset >= size) {
+    co_return 0;
+  }
+  uint64_t left = size - offset;
+  if (left > n) {
+    left = n;
+  }
+
+  uint64_t done = 0;
+  while (left > 0) {
+    uint64_t pos = uint64_t(offset) + done;
+    uint64_t in_page = pos % FRAME_SIZE;
+    uint64_t piece = FRAME_SIZE - in_page;
+    if (piece > left) {
+      piece = left;
+    }
+    CachedPage *page = co_await get_page(uint32_t(pos / FRAME_SIZE));
+    const char *from = (const char *)VA{page->frame}.va() + in_page;
+    memcpy(buffer + done, from, piece);
+    done += piece;
+    left -= piece;
+  }
+  co_return int64_t(done);
+}
+
+StrongRef<Node> Node::nameless() {
+  StrongRef<Node> node = StrongRef<Node>::make(0, FRAME_SIZE, StrongRef<BlockIO>{});
+  memset(&node->data, 0, sizeof(node->data));
+  return node;
+}
+
+sync<CachedPage *> Node::get_page(uint32_t index) {
+  // only this page's shelf is locked
+  uint32_t shelf = index % SHELF_COUNT;
+  auto proof = co_await shelves[shelf];
+
+  // already on the shelf?
   CachedPage *p = proof.data();
   while (p != nullptr) {
     if (p->index == index) {
@@ -176,7 +224,7 @@ sync<CachedPage *> Node::get_page(uint32_t index) {
     ASSERT(got == int64_t(n));
   }
 
-  // remember it at the front of the list
+  // front of the shelf
   proof.data() = new CachedPage{index, frame, proof.data()};
   co_return proof.data();
 }

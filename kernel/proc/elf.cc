@@ -144,7 +144,7 @@ struct Header {
 // The header and where its program headers are, false if it's not ours
 sync<bool> read_header(StrongRef<Node> file, uint64_t file_size, Header &h) {
   if (file_size < sizeof(h.data) ||
-      co_await file->read_all(0, sizeof(h.data), (char *)&h.data) !=
+      co_await file->read_cached(0, sizeof(h.data), (char *)&h.data) !=
           int64_t(sizeof(h.data)) ||
       !h.good_header()) {
     co_return false;
@@ -157,8 +157,8 @@ sync<bool> read_header(StrongRef<Node> file, uint64_t file_size, Header &h) {
 sync<bool> read_segment(StrongRef<Node> file, const Header &h, uint64_t i,
                         ProgramHeader &ph) {
   const uint64_t offset = h.data.phoff + i * h.data.phentsize;
-  co_return co_await file->read_all(uint32_t(offset), sizeof(ph.data),
-                                    (char *)&ph.data) ==
+  co_return co_await file->read_cached(uint32_t(offset), sizeof(ph.data),
+                                       (char *)&ph.data) ==
       int64_t(sizeof(ph.data));
 }
 
