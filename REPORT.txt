@@ -10,4 +10,20 @@ How does your implementation
 * writes by C are observed by A?
 * the in-memory state stays consistent?
 
+ensure that stores by A are observed by B:
+
+Each file is loaded once, so every open of "/abc" shares the same page cache, which holds one frame per page of the file.
+When A faults on a page, its page table entry points straight at the page cache's frame instead of a private copy.
+So A's stores land in the page cache, and B's read copies its bytes out of that same frame.
+
+writes by C are observed by A:
+
+C's write copies its bytes into that same page cache frame. A's mapping already points at that frame, so A sees the
+new bytes on its next load. Nothing has to be copied or updated in A's page table.
+
+the in-memory state stays consistent:
+
+There's only one copy of each page in the page cache so everyone sees the same bytes. Shared pages get marked as
+not owned so unmapping doesn't free them since the page cache still owns them, and the TLB is flushed on unmap so nobody
+keeps using an old mapping. I never write back to disk so the page cache is basically the real file while it runs.
 

@@ -39,7 +39,10 @@ sync<int64_t> Syscall::mmap(Thread thread) {
     if (e == nullptr) {
       co_return EBADF;
     }
-    const auto node = co_await e->map_source();
+    // the file checks its own open mode
+    bool is_shared = (flags & VMM::MAP_TYPE) == VMM::MAP_SHARED;
+    bool wants_write = (prot & VMM::PROT_WRITE) != 0;
+    const auto node = co_await e->map_source(is_shared && wants_write);
     if (!node) {
       co_return node.error();
     }

@@ -49,14 +49,16 @@ sync<int64_t> File::seek(int64_t, unsigned) {
   co_return Errno::ESPIPE;
 }
 
-sync<std::expected<StrongRef<Node>, int64_t>> File::map_source() {
-  co_return std::unexpected(Errno::ENODEV);
+// no node behind it
+sync<std::expected<StrongRef<Node>, int64_t>> File::map_source(bool) {
+  co_return StrongRef<Node>{};
 }
 
-// only regular files can be mapped
-sync<std::expected<StrongRef<Node>, int64_t>> RegularFile::map_source() {
-  if (!co_await inode->is_file()) {
-    co_return std::unexpected(Errno::ENODEV);
+sync<std::expected<StrongRef<Node>, int64_t>>
+RegularFile::map_source(bool shared_write) {
+  // shared writes reach the file
+  if (shared_write && access != READ_WRITE) {
+    co_return std::unexpected(Errno::EACCES);
   }
   co_return inode;
 }
@@ -169,10 +171,8 @@ sync<int64_t> RegularFile::write_from(Process who, VA buf, uint64_t len) {
   }
   at += copied;
 
-  // the file grew: the new size lives only in memory
-  if (at > inode->data.size_low) {
-    inode->data.size_low = uint32_t(at);
-  }
+  // the new size lives only in memory
+  inode->grow_to(at);
   co_return int64_t(copied);
 }
 

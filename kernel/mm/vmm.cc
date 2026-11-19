@@ -351,7 +351,7 @@ static sync<void> retire_vme(CR3 cr3, VME *vme) {
   VPN flush_hi = vme->start;
   unmap_range(cr3, vme->start, vme->end, freed, flush_lo, flush_hi);
 
-  // borrowed pages need a flush too
+  // borrowed pages need a flush
   if (flush_lo < flush_hi) {
     co_await TLB::Shootdown{flush_lo, flush_hi};
   }

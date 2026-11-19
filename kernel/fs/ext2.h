@@ -5,6 +5,7 @@
 #include "lib/shared.h"
 #include "mm/physmem.h"
 #include "sched/mutex.h"
+#include "sched/spin_lock.h"
 
 struct SuperBlock {
   uint32_t inodes_count;
@@ -122,6 +123,12 @@ public:
   // page cache: page index goes on shelf index % SHELF_COUNT
   static constexpr uint32_t SHELF_COUNT = 64;
   Mutex<CachedPage *> shelves[SHELF_COUNT]; // one lock per shelf
+
+  // guards data.size_low growing
+  SpinLock size_lock;
+
+  // raises the size, never lowers it
+  void grow_to(uint64_t new_size);
 
   // The cache entry for page index, read from disk the first time
   // pages past the end of the file come back as zeros

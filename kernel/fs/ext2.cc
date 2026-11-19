@@ -149,7 +149,7 @@ sync<StrongRef<Node>> Ext2::get_node(uint32_t number) {
 }
 
 Node::~Node() {
-  // unused now, no locks needed
+  
   for (uint32_t s = 0; s < SHELF_COUNT; s++) {
     CachedPage *page = shelves[s].unshared();
     while (page != nullptr) {
@@ -189,6 +189,14 @@ sync<int64_t> Node::read_cached(uint32_t offset, uint32_t n, char *buffer) {
   co_return int64_t(done);
 }
 
+void Node::grow_to(uint64_t new_size) {
+  LockGuard guard{size_lock};
+  // a bigger write may have won the race
+  if (new_size > data.size_low) {
+    data.size_low = uint32_t(new_size);
+  }
+}
+
 StrongRef<Node> Node::nameless() {
   StrongRef<Node> node = StrongRef<Node>::make(0, FRAME_SIZE, StrongRef<BlockIO>{});
   memset(&node->data, 0, sizeof(node->data));
@@ -196,17 +204,16 @@ StrongRef<Node> Node::nameless() {
 }
 
 sync<CachedPage *> Node::get_page(uint32_t index) {
-  // only this page's shelf is locked
   uint32_t shelf = index % SHELF_COUNT;
-  auto proof = co_await shelves[shelf];
-
-  // already on the shelf?
-  CachedPage *p = proof.data();
-  while (p != nullptr) {
-    if (p->index == index) {
-      co_return p;
+  {
+    auto proof = co_await shelves[shelf];
+    CachedPage *p = proof.data();
+    while (p != nullptr) {
+      if (p->index == index) {
+        co_return p;
+      }
+      p = p->next;
     }
-    p = p->next;
   }
 
   // Not yet: a fresh frame (alloc gives zeros) with the file's bytes in it
@@ -224,7 +231,8 @@ sync<CachedPage *> Node::get_page(uint32_t index) {
     ASSERT(got == int64_t(n));
   }
 
-  // front of the shelf
+  // front of the shelf, locked again
+  auto proof = co_await shelves[shelf];
   proof.data() = new CachedPage{index, frame, proof.data()};
   co_return proof.data();
 }
