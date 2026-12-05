@@ -1,5 +1,6 @@
 #include "syscall/syscall.h"
 
+#include "fs/perm.h"
 #include "fs/trail.h"
 #include "lib/errno.h"
 #include "proc/pcb.h"
@@ -25,6 +26,9 @@ sync<int64_t> Syscall::chdir(Thread thread) {
   }
   if (!co_await (*found)->is_dir()) {
     co_return Errno::ENOTDIR;
+  }
+  if (!allowed(who, *found, 1)) {
+    co_return Errno::EACCES;
   }
 
   StrongRef<Node> old{};

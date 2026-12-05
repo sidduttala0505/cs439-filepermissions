@@ -1,6 +1,7 @@
 #include "syscall/syscall.h"
 
 #include "fs/endpoint.h"
+#include "fs/perm.h"
 #include "fs/trail.h"
 #include "lib/errno.h"
 #include "proc/pcb.h"
@@ -45,6 +46,17 @@ sync<int64_t> admit(Process who, int dirfd, VA where, int flags) {
 
   // the file remembers how it was opened, so read and write can check
   const int access = flags & O_ACCMODE;
+
+  int want = 4; // read only
+  if (access == 1) {
+    want = 2; // write only
+  } else if (access == 2) {
+    want = 6; // both
+  }
+  if (!allowed(who, node, want)) {
+    co_return Errno::EACCES;
+  }
+
   co_return co_await who->install_fd(
       StrongRef<File>{new RegularFile(node, access)}, (flags & O_CLOEXEC) != 0);
 }

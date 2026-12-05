@@ -62,6 +62,14 @@ public:
   static constexpr uint64_t ALARM = 37; // alarm(seconds)
   static constexpr uint64_t NANOSLEEP = 35; // nanosleep(req, rem)
   static constexpr uint64_t FUTEX = 202; // futex(uaddr, op, val, timeout)
+  static constexpr uint64_t CHMOD = 90;   // chmod(path, mode)
+  static constexpr uint64_t CHOWN = 92;   // chown(path, uid, gid)
+  static constexpr uint64_t GETUID = 102;
+  static constexpr uint64_t GETGID = 104;
+  static constexpr uint64_t SETUID = 105; 
+  static constexpr uint64_t SETGID = 106; 
+  static constexpr uint64_t GETEUID = 107;
+  static constexpr uint64_t GETEGID = 108;
 
 
   // clone3's flags (Linux's values).
@@ -132,6 +140,12 @@ private:
   static sync<int64_t> alarm(Thread thread);
   static sync<int64_t> nanosleep(Thread thread);
   static sync<int64_t> futex(Thread thread);
+  static sync<int64_t> chmod(Thread thread);
+  static sync<int64_t> chown(Thread thread);
+  static sync<int64_t> getuid(Thread thread);
+  static sync<int64_t> getgid(Thread thread);
+  static sync<int64_t> setuid(Thread thread);
+  static sync<int64_t> setgid(Thread thread);
 
 
   // Finishes a system call that had to wait.

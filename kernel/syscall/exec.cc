@@ -1,6 +1,7 @@
 #include "syscall/syscall.h"
 
 #include "fs/endpoint.h"
+#include "fs/perm.h"
 #include "fs/trail.h"
 #include "lib/errno.h"
 #include "mm/vmm.h"
@@ -115,6 +116,9 @@ sync<int64_t> transplant(Thread thread, int dirfd, VA where, VA argv_at,
   }
   const StrongRef<Node> program = *found;
   if (!co_await program->is_file()) {
+    co_return Errno::EACCES;
+  }
+  if (!allowed(who, program, 1)) {
     co_return Errno::EACCES;
   }
   ArgStrings args;

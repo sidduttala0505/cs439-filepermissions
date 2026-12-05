@@ -28,7 +28,7 @@ sync<int64_t> copy_bounded(Process who, VA src, char *into, uint64_t cap,
 // The node path names, starting at dir unless it's absolute. Symlinks on the
 // way are followed; one at the end only if chase_last.
 sync<std::expected<StrongRef<Node>, int64_t>>
-lookup(StrongRef<Node> dir, const char *path, bool chase_last);
+lookup(Process who, StrongRef<Node> dir, const char *path, bool chase_last);
 
 // Like lookup but relative paths start at dirfd like openat
 sync<std::expected<StrongRef<Node>, int64_t>>

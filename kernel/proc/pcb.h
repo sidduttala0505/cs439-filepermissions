@@ -87,6 +87,10 @@ struct PCB {
   // Its current directory, nullptr means the root.
   Mutex<StrongRef<Node>> cwd{};
 
+  // 0 is root
+  uint32_t uid = 0;
+  uint32_t gid = 0;
+
   // Its signals, shared by its threads
   Mutex<SigTable> sig_actions{};
   // Signals sent to the process (kill, alarm), one bit each

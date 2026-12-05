@@ -114,6 +114,20 @@ sync<int64_t> Syscall::dispatch(Thread thread, uint32_t number) {
     return nanosleep(std::move(thread));
   case FUTEX:
     return futex(std::move(thread));
+  case CHMOD:
+    return chmod(std::move(thread));
+  case CHOWN:
+    return chown(std::move(thread));
+  case GETUID:
+  case GETEUID: 
+    return getuid(std::move(thread));
+  case GETGID:
+  case GETEGID:
+    return getgid(std::move(thread));
+  case SETUID:
+    return setuid(std::move(thread));
+  case SETGID:
+    return setgid(std::move(thread));
   default:
     return no_such_call();
   }

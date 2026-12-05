@@ -25,6 +25,8 @@ sync<int64_t> Syscall::fork(Thread thread) {
     auto guard = co_await parent->cwd;
     child->cwd.unshared() = guard.data();
   }
+  child->uid = parent->uid;
+  child->gid = parent->gid;
   // same signal actions and blocked set, nothing pending
   {
     auto guard = co_await parent->sig_actions;

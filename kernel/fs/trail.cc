@@ -2,6 +2,7 @@
 
 #include "arch/machine.h"
 #include "boot/kernel_main.h"
+#include "fs/perm.h"
 #include "lib/errno.h"
 #include "proc/pcb.h"
 
@@ -14,8 +15,8 @@ constexpr int MAX_SYMLINKS = 40;
 
 using Found = std::expected<StrongRef<Node>, int64_t>;
 
-sync<Found> walk_path(StrongRef<Node> dir, const char *path, bool chase_last,
-                      int &symlinks_followed) {
+sync<Found> walk_path(Process who, StrongRef<Node> dir, const char *path,
+                      bool chase_last, int &symlinks_followed) {
   const StrongRef<Ext2> fs = mounted_fs();
   if (*path == 0) {
     co_return std::unexpected(Errno::ENOENT);
@@ -31,6 +32,10 @@ sync<Found> walk_path(StrongRef<Node> dir, const char *path, bool chase_last,
     }
     if (!co_await cur->is_dir()) {
       co_return std::unexpected(Errno::ENOTDIR);
+    }
+    // need x to go through a directory
+    if (!allowed(who, cur, 1)) {
+      co_return std::unexpected(Errno::EACCES);
     }
 
     // the next name
@@ -68,7 +73,8 @@ sync<Found> walk_path(StrongRef<Node> dir, const char *path, bool chase_last,
       char *target = new char[size + 1];
       co_await next->get_symbol(target);
       target[size] = 0;
-      Found landed = co_await walk_path(cur, target, true, symlinks_followed);
+      Found landed =
+          co_await walk_path(who, cur, target, true, symlinks_followed);
       delete[] target;
       if (!landed) {
         co_return landed;
@@ -131,11 +137,11 @@ sync<Found> Path::lookup_at(Process who, int dirfd, const char *path,
       co_return std::unexpected(Errno::ENOTDIR);
     }
   }
-  co_return co_await lookup(from, path, chase_last);
+  co_return co_await lookup(who, from, path, chase_last);
 }
 
-sync<Found> Path::lookup(StrongRef<Node> dir, const char *path,
+sync<Found> Path::lookup(Process who, StrongRef<Node> dir, const char *path,
                          bool chase_last) {
   int symlinks_followed = 0;
-  co_return co_await walk_path(dir, path, chase_last, symlinks_followed);
+  co_return co_await walk_path(who, dir, path, chase_last, symlinks_followed);
 }

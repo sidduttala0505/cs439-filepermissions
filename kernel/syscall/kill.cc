@@ -19,6 +19,11 @@ sync<int64_t> Syscall::kill(Thread thread) {
   if (target == nullptr) {
     co_return Errno::ESRCH;
   }
+  // same user or root
+  const uint32_t uid = thread->process->uid;
+  if (uid != 0 && uid != target->uid) {
+    co_return EPERM;
+  }
 
   // range first: sig_bit can't take any number
   if (sig < 0 || sig >= 65) {
