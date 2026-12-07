@@ -1,0 +1,1 @@
+group plan: sid writes, the group reads

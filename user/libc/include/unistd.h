@@ -24,6 +24,9 @@
 typedef long ssize_t;
 typedef long off_t;
 typedef int pid_t;
+typedef unsigned int uid_t;
+typedef unsigned int gid_t;
+typedef unsigned int mode_t;
 
 #define SYS_read 0
 #define SYS_write 1
@@ -55,6 +58,12 @@ typedef int pid_t;
 #define SYS_futex 202
 #define SYS_execveat 322
 #define SYS_clone3 435
+#define SYS_chmod 90
+#define SYS_chown 92
+#define SYS_getuid 102
+#define SYS_getgid 104
+#define SYS_setuid 105
+#define SYS_setgid 106
 
 #define SEEK_SET 0
 #define SEEK_CUR 1
@@ -88,3 +97,14 @@ int execveat(int dirfd, const char *path, char *const argv[],
 
 // Ends the process (every thread) right away
 __attribute__((noreturn)) void _exit(int status);
+
+// users and permissions
+uid_t getuid(void);
+gid_t getgid(void);
+// root only
+int setuid(uid_t uid);
+int setgid(gid_t gid);
+int chmod(const char *path, mode_t mode);
+int chown(const char *path, uid_t uid, gid_t gid);
+
+unsigned int sleep(unsigned int seconds);

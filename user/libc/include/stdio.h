@@ -18,3 +18,6 @@
 // Writes s and a newline to the console. Returns a nonnegative number, or
 // EOF (errno says why) if writing fails.
 int puts(const char *s);
+
+// like puts but no newline
+int print(const char *s);

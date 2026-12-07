@@ -22,3 +22,5 @@ int puts(const char *s) {
   }
   return (int)n + 1;
 }
+
+int print(const char *s) { return (int)write(1, s, strlen(s)); }

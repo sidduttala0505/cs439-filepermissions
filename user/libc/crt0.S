@@ -27,6 +27,7 @@ _start:
         mov (%rsp), %rdi                // argc
         lea 8(%rsp), %rsi               // argv
         lea 8(%rsi,%rdi,8), %rdx        // envp, past argv's NULL
+        mov %rdx, environ(%rip)         
         call main
         mov %eax, %edi
         call exit

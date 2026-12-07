@@ -51,3 +51,37 @@ void *calloc(size_t n, size_t size) {
 void free(void *p) { (void)p; }
 
 void exit(int status) { _exit(status); }
+
+static int to_number(const char *s, int base) {
+  int n = 0;
+  int sign = 1;
+  if (*s == '-') {
+    sign = -1;
+    s++;
+  }
+  while (*s >= '0' && *s < '0' + base) {
+    n = n * base + (*s - '0');
+    s++;
+  }
+  return n * sign;
+}
+
+int atoi(const char *s) { return to_number(s, 10); }
+
+int atoi_octal(const char *s) { return to_number(s, 8); }
+
+char **environ;
+
+// looks for "name=value"
+char *getenv(const char *name) {
+  if (environ == NULL) {
+    return NULL;
+  }
+  size_t len = strlen(name);
+  for (int i = 0; environ[i] != NULL; i++) {
+    if (strncmp(environ[i], name, len) == 0 && environ[i][len] == '=') {
+      return environ[i] + len + 1;
+    }
+  }
+  return NULL;
+}

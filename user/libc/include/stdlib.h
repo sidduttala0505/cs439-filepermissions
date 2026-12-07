@@ -30,3 +30,11 @@ void free(void *p);
 
 // No atexit handlers or buffered output to flush: the same as _exit
 __attribute__((noreturn)) void exit(int status);
+
+int atoi(const char *s);
+// for modes like "600"
+int atoi_octal(const char *s);
+
+// set by crt0
+extern char **environ;
+char *getenv(const char *name);
