@@ -65,30 +65,26 @@ static void apply_owners(void) {
   }
 }
 
-// TODO: remove, just checks owners worked
-static void try_open(const char *path) {
-  print(path);
-  puts(open(path, O_RDONLY) < 0 ? ": denied" : ": ok");
-}
-
-static void check_as_sid(void) {
-  pid_t pid = fork();
-  if (pid == 0) {
-    setgid(1000);
-    setuid(1000);
-    try_open("/etc/owners");
-    try_open("/home/sid/notes.txt");
-    try_open("/home/bob/notes.txt");
-    try_open("/home/shared/plan.txt");
-    exit(0);
-  }
-  waitpid(pid, 0, 0);
-}
-
 // first process, runs as root
 int main(void) {
   apply_owners();
-  check_as_sid();
-  // TODO: the login loop (step 13)
+
+  // a new login each time the last user exits
+  while (1) {
+    pid_t pid = fork();
+    if (pid == 0) {
+      char *argv[] = {"/sbin/login", NULL};
+      char *envp[] = {NULL};
+      execve("/sbin/login", argv, envp);
+      puts("init: can't run /sbin/login");
+      exit(2);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    // login exits with 2 when the input is done
+    if (WEXITSTATUS(status) == 2) {
+      break;
+    }
+  }
   return 0;
 }

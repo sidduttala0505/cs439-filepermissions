@@ -32,7 +32,7 @@ void free(void *p);
 __attribute__((noreturn)) void exit(int status);
 
 int atoi(const char *s);
-// for modes like "600"
+
 int atoi_octal(const char *s);
 
 // set by crt0

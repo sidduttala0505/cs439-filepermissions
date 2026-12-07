@@ -1,0 +1,41 @@
+login: sid
+password: 
+Login incorrect
+login: sid
+password: 
+Login incorrect
+login: nobody
+password: 
+Login incorrect
+login: sid
+password: 
+sid$ whoami
+sid (uid 1000)
+sid$ cat notes.txt
+sid's notes: only sid can read this
+sid$ cat /home/bob/notes.txt
+cat: /home/bob/notes.txt: permission denied
+sid$ cat /etc/passwd
+cat: /etc/passwd: permission denied
+sid$ cd /home/bob
+cd: /home/bob: permission denied
+sid$ cat /home/shared/plan.txt
+group plan: sid writes, the group reads
+sid$ kill 1
+kill: not permitted
+sid$ /sbin/login
+sh: /sbin/login: permission denied
+sid$ exit
+login: bob
+password: 
+bob$ whoami
+bob (uid 1001)
+bob$ cat /home/shared/plan.txt
+group plan: sid writes, the group reads
+bob$ cat /home/sid/notes.txt
+cat: /home/sid/notes.txt: permission denied
+bob$ exit
+login: service
+password: 
+This account is currently not available.
+login: 
