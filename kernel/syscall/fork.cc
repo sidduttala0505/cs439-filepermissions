@@ -27,6 +27,8 @@ sync<int64_t> Syscall::fork(Thread thread) {
   }
   child->uid = parent->uid;
   child->gid = parent->gid;
+  child->euid = parent->euid;
+  child->egid = parent->egid;
   // same signal actions and blocked set, nothing pending
   {
     auto guard = co_await parent->sig_actions;

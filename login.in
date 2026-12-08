@@ -14,12 +14,24 @@ cd /home/bob
 cat /home/shared/plan.txt
 kill 1
 /sbin/login
+passwd
+sunflower
+daisy
+cat /etc/passwd
+exit
+sid
+sunflower
+sid
+daisy
+whoami
 exit
 bob
 bluebird
 whoami
 cat /home/shared/plan.txt
 cat /home/sid/notes.txt
+passwd
+wrong
 exit
 service
 letmein

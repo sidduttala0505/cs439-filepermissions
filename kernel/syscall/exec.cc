@@ -135,6 +135,13 @@ sync<int64_t> transplant(Thread thread, int dirfd, VA where, VA argv_at,
   }
 
   // phase 2: no way back, a failure from here kills the process
+  // setuid/setgid bits: run as the file's owner
+  if (program->data.mode & 04000) {
+    who->euid = program->data.uid;
+  }
+  if (program->data.mode & 02000) {
+    who->egid = program->data.gid;
+  }
   thread->era = who->era.fetch_add(1) + 1;
   thread->clear_child_tid = nullptr;
   {

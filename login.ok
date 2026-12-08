@@ -25,6 +25,20 @@ sid$ kill 1
 kill: not permitted
 sid$ /sbin/login
 sh: /sbin/login: permission denied
+sid$ passwd
+old password: 
+new password: 
+passwd: password changed
+sid$ cat /etc/passwd
+cat: /etc/passwd: permission denied
+sid$ exit
+login: sid
+password: 
+Login incorrect
+login: sid
+password: 
+sid$ whoami
+sid (uid 1000)
 sid$ exit
 login: bob
 password: 
@@ -34,6 +48,9 @@ bob$ cat /home/shared/plan.txt
 group plan: sid writes, the group reads
 bob$ cat /home/sid/notes.txt
 cat: /home/sid/notes.txt: permission denied
+bob$ passwd
+old password: 
+passwd: wrong password
 bob$ exit
 login: service
 password: 

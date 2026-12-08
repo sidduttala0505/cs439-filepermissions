@@ -21,19 +21,31 @@ sync<int64_t> Syscall::getgid(Thread thread) {
   co_return int64_t(thread->process->gid);
 }
 
-// root only
+sync<int64_t> Syscall::geteuid(Thread thread) {
+  co_return int64_t(thread->process->euid);
+}
+
+sync<int64_t> Syscall::getegid(Thread thread) {
+  co_return int64_t(thread->process->egid);
+}
+
+// root only, sets both real and effective
 sync<int64_t> Syscall::setuid(Thread thread) {
-  if (thread->process->uid != 0) {
+  if (thread->process->euid != 0) {
     co_return EPERM;
   }
-  thread->process->uid = thread->state.arg<0, uint32_t>();
+  const uint32_t uid = thread->state.arg<0, uint32_t>();
+  thread->process->uid = uid;
+  thread->process->euid = uid;
   co_return 0;
 }
 
 sync<int64_t> Syscall::setgid(Thread thread) {
-  if (thread->process->uid != 0) {
+  if (thread->process->euid != 0) {
     co_return EPERM;
   }
-  thread->process->gid = thread->state.arg<0, uint32_t>();
+  const uint32_t gid = thread->state.arg<0, uint32_t>();
+  thread->process->gid = gid;
+  thread->process->egid = gid;
   co_return 0;
 }

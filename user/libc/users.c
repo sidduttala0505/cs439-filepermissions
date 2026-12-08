@@ -5,6 +5,10 @@ uid_t getuid(void) { return (uid_t)syscall(SYS_getuid, 0, 0, 0, 0, 0, 0); }
 
 gid_t getgid(void) { return (gid_t)syscall(SYS_getgid, 0, 0, 0, 0, 0, 0); }
 
+uid_t geteuid(void) { return (uid_t)syscall(SYS_geteuid, 0, 0, 0, 0, 0, 0); }
+
+gid_t getegid(void) { return (gid_t)syscall(SYS_getegid, 0, 0, 0, 0, 0, 0); }
+
 int setuid(uid_t uid) {
   return (int)syscall(SYS_setuid, uid, 0, 0, 0, 0, 0);
 }

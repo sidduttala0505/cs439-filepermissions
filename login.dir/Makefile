@@ -15,15 +15,15 @@ LIBC = $(wildcard $(USER_DIR)/libc/*.c $(USER_DIR)/libc/*.S)
 HEADERS = $(wildcard $(USER_DIR)/libc/include/*.h $(USER_DIR)/libc/include/sys/*.h)
 
 SBIN = sbin/init sbin/login sbin/nologin
-BIN = bin/sh bin/cat bin/whoami bin/kill
+BIN = bin/sh bin/cat bin/whoami bin/kill bin/passwd
 
 all: $(SBIN) $(BIN)
 
-sbin/%: src/%.c $(LIBC) $(HEADERS) Makefile
+sbin/%: src/%.c src/common.h $(LIBC) $(HEADERS) Makefile
 	mkdir -p sbin
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBC)
 
-bin/%: src/%.c $(LIBC) $(HEADERS) Makefile
+bin/%: src/%.c src/common.h $(LIBC) $(HEADERS) Makefile
 	mkdir -p bin
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBC)
 

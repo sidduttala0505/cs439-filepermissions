@@ -9,7 +9,7 @@
 // only changes the inode in memory
 sync<int64_t> Syscall::chmod(Thread thread) {
   const Process who = thread->process;
-  if (who->uid != 0) {
+  if (who->euid != 0) {
     co_return EPERM;
   }
 
@@ -26,7 +26,7 @@ sync<int64_t> Syscall::chmod(Thread thread) {
 
   StrongRef<Node> node = *found;
   const uint32_t mode = thread->state.arg<1, uint32_t>();
-  // keep the type bits
-  node->data.mode = uint16_t((node->data.mode & ~0777) | (mode & 0777));
+  // keep the type bits, 07777 lets setuid through
+  node->data.mode = uint16_t((node->data.mode & ~07777) | (mode & 07777));
   co_return 0;
 }

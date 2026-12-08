@@ -20,8 +20,8 @@ sync<int64_t> Syscall::kill(Thread thread) {
     co_return Errno::ESRCH;
   }
   // same user or root
-  const uint32_t uid = thread->process->uid;
-  if (uid != 0 && uid != target->uid) {
+  const Process me = thread->process;
+  if (me->euid != 0 && me->uid != target->uid) {
     co_return EPERM;
   }
 

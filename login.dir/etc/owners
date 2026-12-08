@@ -8,6 +8,7 @@
 /bin/cat                0     0     755
 /bin/whoami             0     0     755
 /bin/kill               0     0     755
+/bin/passwd             0     0     4755
 /etc                    0     0     755
 /etc/owners             0     0     600
 /etc/passwd             0     0     600

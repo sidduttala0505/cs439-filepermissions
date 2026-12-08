@@ -64,6 +64,8 @@ typedef unsigned int mode_t;
 #define SYS_getgid 104
 #define SYS_setuid 105
 #define SYS_setgid 106
+#define SYS_geteuid 107
+#define SYS_getegid 108
 
 #define SEEK_SET 0
 #define SEEK_CUR 1
@@ -101,6 +103,8 @@ __attribute__((noreturn)) void _exit(int status);
 // users and permissions
 uid_t getuid(void);
 gid_t getgid(void);
+uid_t geteuid(void);
+gid_t getegid(void);
 // root only
 int setuid(uid_t uid);
 int setgid(gid_t gid);

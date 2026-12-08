@@ -8,7 +8,7 @@
 //sets the owner and group, root only
 sync<int64_t> Syscall::chown(Thread thread) {
   const Process who = thread->process;
-  if (who->uid != 0) {
+  if (who->euid != 0) {
     co_return EPERM;
   }
 

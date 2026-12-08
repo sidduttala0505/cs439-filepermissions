@@ -144,6 +144,8 @@ private:
   static sync<int64_t> chown(Thread thread);
   static sync<int64_t> getuid(Thread thread);
   static sync<int64_t> getgid(Thread thread);
+  static sync<int64_t> geteuid(Thread thread);
+  static sync<int64_t> getegid(Thread thread);
   static sync<int64_t> setuid(Thread thread);
   static sync<int64_t> setgid(Thread thread);
 

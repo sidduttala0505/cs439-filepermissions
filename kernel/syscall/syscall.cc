@@ -119,11 +119,13 @@ sync<int64_t> Syscall::dispatch(Thread thread, uint32_t number) {
   case CHOWN:
     return chown(std::move(thread));
   case GETUID:
-  case GETEUID: 
     return getuid(std::move(thread));
+  case GETEUID:
+    return geteuid(std::move(thread));
   case GETGID:
-  case GETEGID:
     return getgid(std::move(thread));
+  case GETEGID:
+    return getegid(std::move(thread));
   case SETUID:
     return setuid(std::move(thread));
   case SETGID:

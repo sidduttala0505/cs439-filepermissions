@@ -90,6 +90,9 @@ struct PCB {
   // 0 is root
   uint32_t uid = 0;
   uint32_t gid = 0;
+  // effective ids, used for permission checks
+  uint32_t euid = 0;
+  uint32_t egid = 0;
 
   // Its signals, shared by its threads
   Mutex<SigTable> sig_actions{};
